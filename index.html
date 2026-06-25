@@ -1,0 +1,172 @@
+<!DOCTYPE html> <html lang="ja"> <head> <meta charset="UTF-8"> <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+<title>Log正規分布 B/S/T1/T2版</title> <style> 
+body{font-family:Arial;margin:15px;font-size:14px;background:#fafafa;} 
+input{width:90px;font-size:14px;margin:2px;} 
+.container{margin-bottom:10px;} 
+canvas{border:1px solid #333;background:#fff;display:block;margin:10px auto;} 
+label{display:inline-block;width:50px;} 
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:600px;margin:auto;}
+.info{font-weight:bold;color:#007bff;font-size:13px;} 
+</style> </head> <body> 
+<h2 style="text-align:center;">Log価格 正規分布シミュレーター</h2> 
+
+<div class="grid">
+<div class="container"> <b>入力</b><br>
+B: <input id="B" value="100"><br>
+S: <input id="S" value="100"><br>
+T1: <input id="T1" value="10"><br>
+T2: <input id="T2" value="10"><br>
+<button id="btnCalc">計算</button>
+</div>
+
+<div class="container"> <b>出力</b><br>
+O1=<span id="O1" class="info">0</span><br>
+O2=<span id="O2" class="info">0</span><br>
+S-B+O1+O2=<span id="SB" class="info">0</span>
+</div>
+</div>
+
+<div class="container" style="text-align:center;">
+x1=log(T2/T1)=<span id="x1">0</span>　
+x2=log(T1/T2)=<span id="x2">0</span><br>
+S1=S*(1+x1)=<span id="S1">0</span>　
+S2=S*(1+x2)=<span id="S2">0</span>
+</div>
+
+<div class="container" style="text-align:center;">
+μスライダー: <input type="range" id="muSlider" min="-10" max="10" step="0.1" value="4.6"> <span id="muValue">4.60</span><br>
+σスライダー: <input type="range" id="sigmaSlider" min="0.01" max="1" step="0.01" value="0.1"> <span id="sigmaValue">0.10</span><br>
+xスライダー: <input type="range" id="xSlider" min="-10" max="10" step="0.05" value="4.6">
+</div>
+
+<div class="container" style="text-align:center;font-size:15px;">
+log(S)=<span id="logS"></span>　
+log(S1)=<span id="logS1"></span>　
+log(S2)=<span id="logS2"></span><br>
+位置X=<span id="posX" class="info">0.500</span>　
+f(x)=<span id="fxValue">0</span>
+</div>
+
+<canvas id="cvs" width="600" height="280"></canvas>
+
+<script>
+let mu=4.6, sigma=0.1, xPos=4.6;
+let S=100, S1=100, S2=100, logS, logS1, logS2, logLow, logHigh;
+const cvs=document.getElementById('cvs');
+const ctx=cvs.getContext('2d');
+
+function normalPDF(x,m,s){ 
+  return (1/(s*Math.sqrt(2*Math.PI)))*Math.exp(-0.5*Math.pow((x-m)/s,2)); 
+}
+
+function calc(){
+  const B=parseFloat(document.getElementById('B').value)||100;
+  S=parseFloat(document.getElementById('S').value)||100;
+  const T1=parseFloat(document.getElementById('T1').value)||1;
+  const T2=parseFloat(document.getElementById('T2').value)||1;
+
+  // 出力データ計算
+  const O1=(B-S)/T1;
+  const O2=(B-S)/T2;
+  const SB=S-B+O1+O2;
+  document.getElementById('O1').textContent=O1.toFixed(4);
+  document.getElementById('O2').textContent=O2.toFixed(4);
+  document.getElementById('SB').textContent=SB.toFixed(4);
+
+  // 表示データ計算
+  const x1=Math.log(T2/T1);
+  const x2=Math.log(T1/T2);
+  S1=S*(1+x1);
+  S2=S*(1+x2);
+  document.getElementById('x1').textContent=x1.toFixed(6);
+  document.getElementById('x2').textContent=x2.toFixed(6);
+  document.getElementById('S1').textContent=S1.toFixed(4);
+  document.getElementById('S2').textContent=S2.toFixed(4);
+
+  // log変換して正規分布用データ
+  logS=Math.log(Math.max(S,1e-9));
+  logS1=Math.log(Math.max(S1,1e-9));
+  logS2=Math.log(Math.max(S2,1e-9));
+  document.getElementById('logS').textContent=logS.toFixed(6);
+  document.getElementById('logS1').textContent=logS1.toFixed(6);
+  document.getElementById('logS2').textContent=logS2.toFixed(6);
+
+  logLow=Math.min(logS,logS1,logS2);
+  logHigh=Math.max(logS,logS1,logS2);
+  
+  const data=[logS,logS1,logS2];
+  mu=data.reduce((a,b)=>a+b)/3;
+  sigma=Math.sqrt(data.reduce((sum,v)=>sum+(v-mu)**2,0)/3)||0.1;
+
+  // スライダー初期化
+  document.getElementById('muSlider').value=mu.toFixed(4);
+  document.getElementById('sigmaSlider').value=sigma.toFixed(4);
+  document.getElementById('xSlider').min=logLow.toFixed(2);
+  document.getElementById('xSlider').max=logHigh.toFixed(2);
+  document.getElementById('xSlider').value=logS.toFixed(4);
+  
+  updateUI();
+  draw();
+}
+
+function updateUI(){
+  mu=parseFloat(document.getElementById('muSlider').value);
+  sigma=parseFloat(document.getElementById('sigmaSlider').value);
+  xPos=parseFloat(document.getElementById('xSlider').value);
+  
+  const pos=(xPos-logLow)/(logHigh-logLow);
+  const density=normalPDF(xPos,mu,sigma);
+  
+  document.getElementById('muValue').textContent=mu.toFixed(4);
+  document.getElementById('sigmaValue').textContent=sigma.toFixed(4);
+  document.getElementById('posX').textContent=(isNaN(pos)?0.5:pos).toFixed(3);
+  document.getElementById('fxValue').textContent=density.toFixed(6);
+}
+
+function draw(){
+  const w=cvs.width,h=cvs.height;
+  ctx.clearRect(0,0,w,h);
+  
+  ctx.strokeStyle='#ccc';
+  ctx.beginPath();
+  ctx.moveTo(40,h-30);ctx.lineTo(w-20,h-30);
+  ctx.stroke();
+  
+  // 正規分布曲線
+  ctx.strokeStyle='#007bff';ctx.lineWidth=2;ctx.beginPath();
+  const scaleX=(w-60)/(8*sigma);
+  const maxDensity=1/(sigma*Math.sqrt(2*Math.PI));
+  const scaleY=(h-50)/(maxDensity*1.2);
+  
+  for(let px=40;px<w-20;px++){
+    const x=(px-40)/scaleX+(mu-4*sigma);
+    const y=normalPDF(x,mu,sigma);
+    const py=h-30-y*scaleY;
+    if(px===40)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.stroke();
+  
+  // x位置の縦線
+  const px=40+(xPos-(mu-4*sigma))*scaleX;
+  ctx.strokeStyle='red';ctx.setLineDash([5,5]);
+  ctx.beginPath();ctx.moveTo(px,20);ctx.lineTo(px,h-30);ctx.stroke();
+  ctx.setLineDash([]);
+  
+  // 3点プロット
+  [[logS,'red','S'],[logS1,'green','S1'],[logS2,'orange','S2']].forEach(([v,color,label])=>{
+    const ppx=40+(v-(mu-4*sigma))*scaleX;
+    ctx.fillStyle=color;
+    ctx.beginPath();ctx.arc(ppx,h-30,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#000';ctx.font='12px Arial';
+    ctx.fillText(label,ppx-6,h-10);
+  });
+}
+
+document.getElementById('btnCalc').onclick=calc;
+document.getElementById('muSlider').oninput=()=>{updateUI();draw();};
+document.getElementById('sigmaSlider').oninput=()=>{updateUI();draw();};
+document.getElementById('xSlider').oninput=()=>{updateUI();draw();};
+
+calc();
+</script>
+</body></html>
